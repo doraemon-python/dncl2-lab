@@ -29,26 +29,6 @@ type Props = {
   readOnly?: boolean;
 }
 
-const EditValueButton = ({
-  onClick,
-  title = "値・式を変更",
-}: {
-  onClick: () => void;
-  title?: string;
-}) => (
-  <button
-    type="button"
-    onClick={onClick}
-    title={title}
-    aria-label={title}
-    className="w-5 h-5 -ml-1 rounded-full bg-gray-200/80 dark:bg-gray-700/80 hover:bg-main hover:text-white text-gray-500 dark:text-gray-300 flex items-center justify-center text-xs transition-colors shrink-0"
-  >
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5">
-      <path d="M2.695 14.763l-1.262 3.154a.5.5 0 00.65.65l3.155-1.262a4 4 0 001.343-.885L17.5 5.5a2.121 2.121 0 00-3-3L3.58 13.42a4 4 0 00-.885 1.343z" />
-    </svg>
-  </button>
-);
-
 const LineUI = ({ lineContents, program, setProgram, onSelectValue, readOnly }: Props) => {
   const createSetBySelector = (selector: Array<string | number>) => {
     return (value: any) => {
@@ -57,24 +37,21 @@ const LineUI = ({ lineContents, program, setProgram, onSelectValue, readOnly }: 
     };
   };
 
-  const renderEditBtn = (
+  const handleContextEdit = (
     valueSelector?: Array<string | number>,
     availableVariables?: { [id: string]: string },
     kind: ValueEditorTarget["kind"] = "value"
   ) => {
-    if (readOnly || !onSelectValue || !valueSelector) return null;
-    return (
-      <EditValueButton
-        title={kind === "operator" ? "演算を変更・解除" : "値の種類を変更・演算や関数で包む"}
-        onClick={() =>
-          onSelectValue({
-            valueSelector,
-            availableVariables: availableVariables || {},
-            kind,
-          })
-        }
-      />
-    );
+    if (readOnly || !onSelectValue || !valueSelector) return undefined;
+    return (e: React.MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      onSelectValue({
+        valueSelector,
+        availableVariables: availableVariables || {},
+        kind,
+      });
+    };
   };
 
   return (
@@ -91,24 +68,33 @@ const LineUI = ({ lineContents, program, setProgram, onSelectValue, readOnly }: 
             );
           case "number":
             return (
-              <div key={index} className="inline-flex items-center gap-1">
+              <span
+                key={index}
+                className="inline-flex"
+                onContextMenu={handleContextEdit(elem.valueSelector, elem.availableVariables)}
+              >
                 <NumberBlock value={elem.value} setValue={createSetBySelector(elem.selector)} />
-                {renderEditBtn(elem.valueSelector, elem.availableVariables)}
-              </div>
+              </span>
             );
           case "string":
             return (
-              <div key={index} className="inline-flex items-center gap-1">
+              <span
+                key={index}
+                className="inline-flex"
+                onContextMenu={handleContextEdit(elem.valueSelector, elem.availableVariables)}
+              >
                 <StringBlock value={elem.value} setValue={createSetBySelector(elem.selector)} />
-                {renderEditBtn(elem.valueSelector, elem.availableVariables)}
-              </div>
+              </span>
             );
           case "array":
             return (
-              <div key={index} className="inline-flex items-center gap-1">
+              <span
+                key={index}
+                className="inline-flex"
+                onContextMenu={handleContextEdit(elem.valueSelector, elem.availableVariables)}
+              >
                 <ArrayBlock value={elem.value} setValue={createSetBySelector(elem.selector)} />
-                {renderEditBtn(elem.valueSelector, elem.availableVariables)}
-              </div>
+              </span>
             );
           case "comment":
             return (
@@ -120,25 +106,35 @@ const LineUI = ({ lineContents, program, setProgram, onSelectValue, readOnly }: 
             );
           case "input":
             return (
-              <div key={index} className="inline-flex items-center gap-1">
+              <span
+                key={index}
+                className="inline-flex"
+                onContextMenu={handleContextEdit(elem.valueSelector, elem.availableVariables)}
+              >
                 <InputBlock />
-                {renderEditBtn(elem.valueSelector, elem.availableVariables)}
-              </div>
+              </span>
             );
           case "variable-select":
             return (
-              <div key={index} className="inline-flex items-center gap-1">
+              <span
+                key={index}
+                className="inline-flex"
+                onContextMenu={handleContextEdit(elem.valueSelector, elem.availableVariables)}
+              >
                 <VariableSelectBlock
                   choices={elem.choices}
                   value={elem.value}
                   setValue={createSetBySelector(elem.selector)}
                 />
-                {renderEditBtn(elem.valueSelector, elem.availableVariables)}
-              </div>
+              </span>
             );
           case "function-select":
             return (
-              <div key={index} className="inline-flex items-center gap-1">
+              <span
+                key={index}
+                className="inline-flex"
+                onContextMenu={handleContextEdit(elem.valueSelector, elem.availableVariables, "function")}
+              >
                 <FunctionSelectBlock
                   choices={elem.choices}
                   value={elem.value}
@@ -165,26 +161,31 @@ const LineUI = ({ lineContents, program, setProgram, onSelectValue, readOnly }: 
                     />
                   )}
                 </FunctionSelectBlock>
-                {renderEditBtn(elem.valueSelector, elem.availableVariables, "function")}
-              </div>
+              </span>
             );
           case "boolean-select":
             return (
-              <div key={index} className="inline-flex items-center gap-1">
+              <span
+                key={index}
+                className="inline-flex"
+                onContextMenu={handleContextEdit(elem.valueSelector, elem.availableVariables)}
+              >
                 <BooleanSelectBlock value={elem.value} setValue={createSetBySelector(elem.selector)} />
-                {renderEditBtn(elem.valueSelector, elem.availableVariables)}
-              </div>
+              </span>
             );
           case "operator-select":
             return (
-              <div key={index} className="inline-flex items-center gap-1">
+              <span
+                key={index}
+                className="inline-flex"
+                onContextMenu={handleContextEdit(elem.valueSelector, elem.availableVariables, "operator")}
+              >
                 <OperatorSelectBlock
                   choices={elem.choices}
                   value={elem.value}
                   setValue={createSetBySelector(elem.selector)}
                 />
-                {renderEditBtn(elem.valueSelector, elem.availableVariables, "operator")}
-              </div>
+              </span>
             );
           case "direction-select":
             return (
@@ -199,10 +200,13 @@ const LineUI = ({ lineContents, program, setProgram, onSelectValue, readOnly }: 
             return <p key={index}>{elem.value}</p>;
           case "reserved":
             return (
-              <div key={index} className="inline-flex items-center gap-1">
+              <span
+                key={index}
+                className="inline-flex"
+                onContextMenu={handleContextEdit(elem.valueSelector, elem.availableVariables, "operator")}
+              >
                 <ReservedText text={elem.value} />
-                {renderEditBtn(elem.valueSelector, elem.availableVariables, "operator")}
-              </div>
+              </span>
             );
         }
       })}
