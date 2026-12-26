@@ -1,22 +1,18 @@
-import EditorPageWrapper from "@/components/editor/layout/EditorPageWrapper";
-import EditorHeader from "@/components/editor/layout/EditorHeader";
+import { Suspense } from "react";
 import EditorMain from "@/components/editor/layout/EditorMain";
-import EditorBottomMenu from "@/components/editor/layout/EditorBottomMenu";
 
-type Props = {
-  searchParams?: {
-    title: string;
-  }
-}
-
-const Page = ({ searchParams }: Props) => {
+const Page = () => {
   return (
-    <EditorPageWrapper layoutId={searchParams?.title || "プログラム1"}>
-      <EditorHeader />
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-1 flex items-center justify-center">
+          <p className="text-sm text-gray-500">エディタを読み込み中...</p>
+        </div>
+      }
+    >
       <EditorMain />
-      {/* <EditorBottomMenu /> */}
-    </EditorPageWrapper>
+    </Suspense>
   );
-}
+};
 
 export default Page;

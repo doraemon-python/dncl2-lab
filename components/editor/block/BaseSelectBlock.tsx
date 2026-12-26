@@ -1,5 +1,5 @@
 type Props = {
-  type?: "変数" | "関数";
+  type?: "変数" | "関数" | "演算子" | "方向";
   className: string;
   choices: { [id: string]: string };
   value: string;
@@ -12,18 +12,23 @@ const BaseSelectBlock = ({ type, className, choices, value, setValue }: Props) =
   }
 
   return (
-    <label className={"relative flex pl-3 py-1 rounded-xl outline outline-[1px] " + className}>
+    <label className={"relative flex items-center pl-3 py-1 rounded-xl outline outline-[1px] cursor-pointer " + className}>
       <p>{value in choices ? choices[value] : `削除された${type || "値"}`}</p>
-      <svg className="w-6 h-6 mx-1"
+      <svg className="w-5 h-5 mx-1 shrink-0"
         viewBox="0 0 24 24" fill="currentColor">
         <path d="M7 10l5 5 5-5z" />
       </svg>
       <select
         onChange={onChange}
         value={value}
-        className="absolute top-0 left-0 w-full opacity-0"
+        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-black bg-white"
       >
-        {Object.keys(choices).map(id => <option key={id} value={id} disabled={!(id in choices)}>{id in choices ? choices[id] : `削除された${type || "値"}`}</option>)}
+        {!(value in choices) && (
+          <option value={value} disabled>{`削除された${type || "値"}`}</option>
+        )}
+        {Object.keys(choices).map(id => (
+          <option key={id} value={id}>{choices[id]}</option>
+        ))}
       </select>
     </label>
   );

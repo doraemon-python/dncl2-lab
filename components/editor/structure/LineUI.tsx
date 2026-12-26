@@ -7,56 +7,158 @@ import {
   NumberBlock,
   FunctionSelectBlock,
   BooleanSelectBlock,
+  OperatorSelectBlock,
+  DirectionSelectBlock,
 } from "@/components/editor/block";
 import { ReservedText } from "@/components/editor/text";
+import { updateBySelector } from "@/functions/programMutator";
+import { ValueEditorTarget } from "@/components/editor/layout/ValueEditorSheet";
 
 type Props = {
   lineContents: LineContents;
   program: ProgramLine[];
   setProgram: (program: ProgramLine[]) => void;
+  onSelectValue?: (target: ValueEditorTarget) => void;
+  readOnly?: boolean;
 }
 
-const LineUI = ({ lineContents, program, setProgram }: Props) => {
-  const updateObj = (arr: any, key: Array<string | number>, value: any) => {
-    if (key.length === 1) {
-      arr[key[0]] = value;
-      return
-    }
-    updateObj(arr[key[0]], key.slice(1), value);
-  }
+const EditValueButton = ({
+  onClick,
+  title = "値・式を変更",
+}: {
+  onClick: () => void;
+  title?: string;
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    title={title}
+    aria-label={title}
+    className="w-5 h-5 -ml-1 rounded-full bg-gray-200/80 dark:bg-gray-700/80 hover:bg-main hover:text-white text-gray-500 dark:text-gray-300 flex items-center justify-center text-xs transition-colors shrink-0"
+  >
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5">
+      <path d="M2.695 14.763l-1.262 3.154a.5.5 0 00.65.65l3.155-1.262a4 4 0 001.343-.885L17.5 5.5a2.121 2.121 0 00-3-3L3.58 13.42a4 4 0 00-.885 1.343z" />
+    </svg>
+  </button>
+);
 
+const LineUI = ({ lineContents, program, setProgram, onSelectValue, readOnly }: Props) => {
   const createSetBySelector = (selector: Array<string | number>) => {
     return (value: any) => {
-      const newProgram = [...program];
-      updateObj(newProgram, selector, value);
-      setProgram(newProgram);
-    }
-  }
+      if (readOnly) return;
+      setProgram(updateBySelector(program, selector, value));
+    };
+  };
+
+  const renderEditBtn = (
+    valueSelector?: Array<string | number>,
+    availableVariables?: { [id: string]: string },
+    kind: ValueEditorTarget["kind"] = "value"
+  ) => {
+    if (readOnly || !onSelectValue || !valueSelector) return null;
+    return (
+      <EditValueButton
+        title={kind === "operator" ? "演算を変更・解除" : "値の種類を変更・演算や関数で包む"}
+        onClick={() =>
+          onSelectValue({
+            valueSelector,
+            availableVariables: availableVariables || {},
+            kind,
+          })
+        }
+      />
+    );
+  };
 
   return (
     <>
       {lineContents.map((elem, index) => {
         switch (elem.type) {
           case "variable":
-            return <VariableBlock key={index} value={elem.value} setValue={createSetBySelector(elem.selector)} />
+            return (
+              <VariableBlock
+                key={index}
+                value={elem.value}
+                setValue={createSetBySelector(elem.selector)}
+              />
+            );
           case "number":
-            return <NumberBlock key={index} value={elem.value} setValue={createSetBySelector(elem.selector)} />
+            return (
+              <div key={index} className="inline-flex items-center gap-1">
+                <NumberBlock value={elem.value} setValue={createSetBySelector(elem.selector)} />
+                {renderEditBtn(elem.valueSelector, elem.availableVariables)}
+              </div>
+            );
           case "string":
-            return <StringBlock key={index} value={elem.value} setValue={createSetBySelector(elem.selector)} />
+            return (
+              <div key={index} className="inline-flex items-center gap-1">
+                <StringBlock value={elem.value} setValue={createSetBySelector(elem.selector)} />
+                {renderEditBtn(elem.valueSelector, elem.availableVariables)}
+              </div>
+            );
           case "variable-select":
-            return <VariableSelectBlock choices={elem.choices} key={index} value={elem.value} setValue={createSetBySelector(elem.selector)} />
+            return (
+              <div key={index} className="inline-flex items-center gap-1">
+                <VariableSelectBlock
+                  choices={elem.choices}
+                  value={elem.value}
+                  setValue={createSetBySelector(elem.selector)}
+                />
+                {renderEditBtn(elem.valueSelector, elem.availableVariables)}
+              </div>
+            );
           case "function-select":
             return (
-              <FunctionSelectBlock choices={elem.choices} key={index} value={elem.value} setValue={createSetBySelector(elem.selector)}>
-                {elem.children && <LineUI lineContents={elem.children} program={program} setProgram={setProgram} />}
-              </FunctionSelectBlock>
-            )
+              <div key={index} className="inline-flex items-center gap-1">
+                <FunctionSelectBlock
+                  choices={elem.choices}
+                  value={elem.value}
+                  setValue={createSetBySelector(elem.selector)}
+                >
+                  {elem.children && (
+                    <LineUI
+                      lineContents={elem.children}
+                      program={program}
+                      setProgram={setProgram}
+                      onSelectValue={onSelectValue}
+                      readOnly={readOnly}
+                    />
+                  )}
+                </FunctionSelectBlock>
+                {renderEditBtn(elem.valueSelector, elem.availableVariables, "function")}
+              </div>
+            );
           case "boolean-select":
-            return <BooleanSelectBlock key={index} value={elem.value} setValue={createSetBySelector(elem.selector)} />
+            return (
+              <div key={index} className="inline-flex items-center gap-1">
+                <BooleanSelectBlock value={elem.value} setValue={createSetBySelector(elem.selector)} />
+                {renderEditBtn(elem.valueSelector, elem.availableVariables)}
+              </div>
+            );
+          case "operator-select":
+            return (
+              <div key={index} className="inline-flex items-center gap-1">
+                <OperatorSelectBlock
+                  choices={elem.choices}
+                  value={elem.value}
+                  setValue={createSetBySelector(elem.selector)}
+                />
+                {renderEditBtn(elem.valueSelector, elem.availableVariables, "operator")}
+              </div>
+            );
+          case "direction-select":
+            return (
+              <DirectionSelectBlock
+                key={index}
+                choices={elem.choices}
+                value={elem.value}
+                setValue={createSetBySelector(elem.selector)}
+              />
+            );
           case "plain":
-            return <p key={index}>{elem.value}</p>
+            return <p key={index} className="font-bold text-gray-600 dark:text-gray-300">{elem.value}</p>;
           case "reserved":
-            return <ReservedText key={index} text={elem.value} />
+            return <ReservedText key={index} text={elem.value} />;
         }
       })}
     </>

@@ -9,7 +9,7 @@ export type ProgramResult = Array<{
 // Lineの定義
 export type ProgramLine = NormalLine | NestedLine;
 export type NormalLine = AssignVariableLine | ReassignVariableLine | FunctionLine | BreakLine;
-export type NestedLine = BranchLine | WhileLine;
+export type NestedLine = BranchLine | WhileLine | ForLine;
 
 export type AssignVariableLine = {
     lineId: string,
@@ -62,6 +62,17 @@ export type WhileLine = {
     lines: ProgramLine[],
 }
 
+export type ForLine = {
+    lineId: string,
+    type: "for",
+    variable: { name: string, id: string },
+    start: Value,
+    end: Value,
+    step: Value,
+    direction: "up" | "down",
+    lines: ProgramLine[],
+}
+
 // Valueの定義
 export type NormalValue = {
     type: "string" | "number" | "boolean",
@@ -88,11 +99,11 @@ export type Value = NormalValue | CalculatedValue;
 // Operationの定義
 /**
  * 算術演算
-*/
-export type ArithmeticOperation = "add" | "subtract" | "multiply" | "divide";
+ */
+export type ArithmeticOperation = "add" | "subtract" | "multiply" | "divide" | "int-divide" | "modulo";
 /**
  * 論理演算
-*/
+ */
 export type LogicalOperation = "and" | "or" | "bigger" | "smaller" | "equal" | "not-equal" | "bigger-equal" | "smaller-equal";
 
 export type BaseOperation = ArithmeticOperation | LogicalOperation;

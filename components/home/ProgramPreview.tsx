@@ -1,50 +1,55 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Editor from "../editor/layout/Editor";
-
 import { DNCL2Program } from "@/types/program";
 import ProgramConverter from "@/functions/programConverter";
-import p from "@/const/program";
 
 type Props = {
+  id: string;
   title: string;
-}
+  program: DNCL2Program;
+};
 
-
-const ProgramPreview = ({ title }: Props) => {
+const ProgramPreview = ({ id, title, program }: Props) => {
   const ref = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0);
-  //適当になにかEditorに渡しておく
-  const [edit, setEdit] = useState(false);
-  const [program, setProgram] = useState<DNCL2Program>(p);
-  const code = new ProgramConverter().convert(program);
+  const [scale, setScale] = useState(0.2);
+
+  const code = useMemo(() => new ProgramConverter().convert(program), [program]);
 
   useEffect(() => {
-    const screenWidth = window.innerWidth;
-    const targetWidth = ref.current?.clientWidth;
-
-    if (targetWidth) {
-      setScale(targetWidth / screenWidth);
-    }
+    const updateScale = () => {
+      const targetWidth = ref.current?.clientWidth;
+      if (targetWidth) {
+        setScale(targetWidth / 720);
+      }
+    };
+    updateScale();
+    window.addEventListener("resize", updateScale);
+    return () => window.removeEventListener("resize", updateScale);
   }, []);
 
   return (
-    <div ref={ref} className="aspect-video bg-3 rounded-md overflow-hidden relative">
-      <motion.div layoutId={title} style={{ scale, originX: 0, originY: 0 }} className="w-screen h-screen p-4">
+    <div ref={ref} className="aspect-video bg-3 rounded-xl overflow-hidden relative border border-gray-200 dark:border-gray-700 group">
+      <div
+        style={{ transform: `scale(${scale})`, transformOrigin: "0 0", width: "720px" }}
+        className="p-4 pointer-events-none select-none"
+      >
         <Editor
           code={code}
           program={program}
-          setProgram={setProgram}
-          isSelected={edit}
-          setIsSelected={setEdit}
+          setProgram={() => {}}
+          readOnly={true}
         />
-      </motion.div>
-      <Link href={{ pathname: "editor", query: { title } }} className="absolute top-0 left-0 w-full h-full" />
+      </div>
+      <Link
+        href={{ pathname: "/editor", query: { id } }}
+        aria-label={`${title}を開く`}
+        className="absolute inset-0 bg-black/0 group-hover:bg-main/10 transition-colors"
+      />
     </div>
   );
-}
+};
 
 export default ProgramPreview;

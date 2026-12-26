@@ -2,14 +2,23 @@ export type Code = CodeLine[];
 export type CodeLine = {
     lineId: string;
     contents: LineContents;
+    canMoveUp?: boolean;
+    canMoveDown?: boolean;
+    branchMeta?: {
+        branchSelector: Array<string | number>;
+        kind: "if" | "elif" | "else";
+        hasElse: boolean;
+        isLastInBranch: boolean;
+    };
     nest?: {
         info: NestInfo;
+        linesSelector: Array<string | number>;
         lines: CodeLine[];
     }
 };
 export type LineContents = Array<BlockElem | TextElem>;
 export type NestInfo = {
-    why: "if" | "else" | "while";
+    why: "if" | "else" | "while" | "for";
 } | {
     why: "elif";
     elifId: string;
@@ -18,7 +27,9 @@ export type NestInfo = {
 export type BaseBlockElem<T extends string> = {
     type: T;
     selector: Array<string | number>;
-    value: string
+    value: string;
+    valueSelector?: Array<string | number>;
+    availableVariables?: { [id: string]: string };
 }
 export type BaseSelectBlockElem<T extends string> = BaseBlockElem<T> & {
     choices: { [id: string]: string }
@@ -31,6 +42,8 @@ export type WriteBlockElem = (
 export type SelectBlockElem = (
     BaseSelectBlockElem<"variable-select"> |
     BaseSelectBlockElem<"function-select"> & { children?: Array<BlockElem | TextElem> } |
+    BaseSelectBlockElem<"operator-select"> |
+    BaseSelectBlockElem<"direction-select"> |
     Omit<BaseSelectBlockElem<"boolean-select">, "choices">
 )
 
