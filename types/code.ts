@@ -2,8 +2,6 @@ export type Code = CodeLine[];
 export type CodeLine = {
     lineId: string;
     contents: LineContents;
-    canMoveUp?: boolean;
-    canMoveDown?: boolean;
     branchMeta?: {
         branchSelector: Array<string | number>;
         kind: "if" | "elif" | "else";
@@ -37,19 +35,34 @@ export type BaseSelectBlockElem<T extends string> = BaseBlockElem<T> & {
 
 export type WriteBlockElem = (
     BaseBlockElem<"variable"> |
-    BaseBlockElem<"number" | "string">
+    BaseBlockElem<"number" | "string" | "array" | "comment">
 )
 export type SelectBlockElem = (
     BaseSelectBlockElem<"variable-select"> |
-    BaseSelectBlockElem<"function-select"> & { children?: Array<BlockElem | TextElem> } |
+    BaseSelectBlockElem<"function-select"> & {
+        children?: Array<BlockElem | TextElem>;
+        argsSelector?: Array<string | number>;
+        supportsMultiArgs?: boolean;
+        argCount?: number;
+    } |
     BaseSelectBlockElem<"operator-select"> |
     BaseSelectBlockElem<"direction-select"> |
     Omit<BaseSelectBlockElem<"boolean-select">, "choices">
 )
 
-export type BlockElem = WriteBlockElem | SelectBlockElem;
+export type InputBlockElem = {
+    type: "input";
+    selector: Array<string | number>;
+    valueSelector?: Array<string | number>;
+    availableVariables?: { [id: string]: string };
+    value: string;
+}
+
+export type BlockElem = WriteBlockElem | SelectBlockElem | InputBlockElem;
 
 export type TextElem = {
     type: "plain" | "reserved";
     value: string;
+    valueSelector?: Array<string | number>;
+    availableVariables?: { [id: string]: string };
 }

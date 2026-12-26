@@ -8,7 +8,15 @@ export type ProgramResult = Array<{
 
 // Lineの定義
 export type ProgramLine = NormalLine | NestedLine;
-export type NormalLine = AssignVariableLine | ReassignVariableLine | FunctionLine | BreakLine;
+export type NormalLine =
+    | AssignVariableLine
+    | ReassignVariableLine
+    | MultiAssignLine
+    | AssignArrayElementLine
+    | FillArrayLine
+    | FunctionLine
+    | CommentLine
+    | BreakLine;
 export type NestedLine = BranchLine | WhileLine | ForLine;
 
 export type AssignVariableLine = {
@@ -25,11 +33,44 @@ export type ReassignVariableLine = {
     value: Value,
 }
 
+export type MultiAssignItem = {
+    target: { name: string, id: string },
+    value: Value,
+}
+
+export type MultiAssignLine = {
+    lineId: string,
+    type: "multi-assign",
+    assignments: MultiAssignItem[],
+}
+
+export type AssignArrayElementLine = {
+    lineId: string,
+    type: "assign-array-element",
+    target: { id: string },
+    indices: Value[],
+    value: Value,
+}
+
+export type FillArrayLine = {
+    lineId: string,
+    type: "fill-array",
+    target: { id: string },
+    value: Value,
+}
+
 export type FunctionLine = {
     lineId: string,
     type: "function",
     id: string,
     arg?: Value,
+    args?: Value[],
+}
+
+export type CommentLine = {
+    lineId: string,
+    type: "comment",
+    text: string,
 }
 
 export type BreakLine = {
@@ -77,7 +118,14 @@ export type ForLine = {
 export type NormalValue = {
     type: "string" | "number" | "boolean",
     value: string
+} | {
+    type: "array",
+    value: string, // 例: "10, 20, 30" や "[1, 2], [3, 4]"
+} | {
+    type: "input",
+    prompt?: string,
 };
+
 export type CalculatedValue = {
     operation: ArithmeticOperation,
     values: [Value, Value]
@@ -85,12 +133,20 @@ export type CalculatedValue = {
     operation: LogicalOperation,
     values: [Value, Value]
 } | {
+    operation: "not",
+    value: Value,
+} | {
     operation: "variable",
     id: string,
 } | {
+    operation: "array-access",
+    id: string,
+    indices: Value[],
+} | {
     operation: "function",
     id: string,
-    arg: Value,
+    arg?: Value,
+    args?: Value[],
 };
 
 export type Value = NormalValue | CalculatedValue;
@@ -98,11 +154,11 @@ export type Value = NormalValue | CalculatedValue;
 
 // Operationの定義
 /**
- * 算術演算
+ * 算術演算（公式表記: +, -, *, /, ÷, %, **）
  */
-export type ArithmeticOperation = "add" | "subtract" | "multiply" | "divide" | "int-divide" | "modulo";
+export type ArithmeticOperation = "add" | "subtract" | "multiply" | "divide" | "int-divide" | "modulo" | "power";
 /**
- * 論理演算
+ * 比較・論理二項演算（公式表記: ==, !=, >, <, >=, <=, and, or）
  */
 export type LogicalOperation = "and" | "or" | "bigger" | "smaller" | "equal" | "not-equal" | "bigger-equal" | "smaller-equal";
 

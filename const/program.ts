@@ -6,13 +6,41 @@ const getId = () => {
     return generateRandomId(LINE_ID_LENGTH);
 }
 
+// 大学入試センター「共通テスト用プログラム表記の例示」準拠の素数判定プログラム
 const program: DNCL2Program = [
-    { lineId: getId(), type: "assign-variable", target: { name: "判定する数", id: "var1" }, value: { type: "number", value: "4" } },
-    { lineId: getId(), type: "assign-variable", target: { name: "割る数", id: "var2" }, value: { type: "number", value: "2" } },
-    { lineId: getId(), type: "assign-variable", target: { name: "素数か", id: "var3" }, value: { type: "boolean", value: "true" } },
+    { lineId: getId(), type: "comment", text: "2以上の整数 n が素数かどうかを判定する" },
+    { lineId: getId(), type: "assign-variable", target: { name: "n", id: "var_n" }, value: { type: "number", value: "7" } },
     {
-        lineId: getId(), type: "while", condition: { operation: "smaller", values: [{ operation: "variable", id: "var2" }, { operation: "variable", id: "var1" }] }, lines: [
-            { lineId: getId(), type: "assign-variable", target: { name: "変数", id: "var4" }, value: { operation: "divide", values: [{ operation: "variable", id: "var1" }, { operation: "variable", id: "var2" }] } },
+        lineId: getId(),
+        type: "multi-assign",
+        assignments: [
+            { target: { name: "i", id: "var_i" }, value: { type: "number", value: "2" } },
+            { target: { name: "sosu", id: "var_sosu" }, value: { type: "number", value: "1" } },
+        ],
+    },
+    {
+        lineId: getId(),
+        type: "while",
+        condition: {
+            operation: "and",
+            values: [
+                {
+                    operation: "smaller",
+                    values: [
+                        { operation: "variable", id: "var_i" },
+                        { operation: "variable", id: "var_n" },
+                    ],
+                },
+                {
+                    operation: "equal",
+                    values: [
+                        { operation: "variable", id: "var_sosu" },
+                        { type: "number", value: "1" },
+                    ],
+                },
+            ],
+        },
+        lines: [
             {
                 type: "branch",
                 if: {
@@ -20,40 +48,80 @@ const program: DNCL2Program = [
                     condition: {
                         operation: "equal",
                         values: [
-                            { operation: "variable", id: "var4" },
-                            { operation: "function", id: "int", arg: { operation: "variable", id: "var4" } }
-                        ]
+                            {
+                                operation: "modulo",
+                                values: [
+                                    { operation: "variable", id: "var_n" },
+                                    { operation: "variable", id: "var_i" },
+                                ],
+                            },
+                            { type: "number", value: "0" },
+                        ],
                     },
                     lines: [
-                        { lineId: getId(), type: "reassign-variable", target: { id: "var3" }, value: { type: "boolean", value: "false" } },
-                        { lineId: getId(), type: "break" },
-                    ]
+                        { lineId: getId(), type: "reassign-variable", target: { id: "var_sosu" }, value: { type: "number", value: "0" } },
+                    ],
                 },
                 else: {
                     elseId: getId(),
-                    lines: [{ lineId: getId(), type: "reassign-variable", target: { id: "var2" }, value: { operation: "add", values: [{ operation: "variable", id: "var2" }, { type: "number", value: "1" }] } }]
-                }
+                    lines: [
+                        {
+                            lineId: getId(),
+                            type: "reassign-variable",
+                            target: { id: "var_i" },
+                            value: {
+                                operation: "add",
+                                values: [
+                                    { operation: "variable", id: "var_i" },
+                                    { type: "number", value: "1" },
+                                ],
+                            },
+                        },
+                    ],
+                },
             },
-        ]
+        ],
     },
     {
         type: "branch",
         if: {
             ifId: getId(),
-            condition: { operation: "variable", id: "var3" },
+            condition: {
+                operation: "equal",
+                values: [
+                    { operation: "variable", id: "var_sosu" },
+                    { type: "number", value: "1" },
+                ],
+            },
             lines: [
-                // 表示するの例
-                { lineId: getId(), type: "function", id: "show", arg: { type: "string", value: "素数です。" } },
-            ]
+                {
+                    lineId: getId(),
+                    type: "function",
+                    id: "show",
+                    args: [
+                        { operation: "variable", id: "var_n" },
+                        { type: "string", value: "は素数です。" },
+                    ],
+                },
+            ],
         },
         else: {
             elseId: getId(),
             lines: [
-                { lineId: getId(), type: "function", id: "show", arg: { type: "string", value: "素数ではありません。" } },
-                { lineId: getId(), type: "function", id: "show", arg: { operation: "add", values: [{ operation: "function", id: "str", arg: { operation: "variable", id: "var2" } }, { type: "string", value: "で割り切れます。" }] } },
-            ]
-        }
+                {
+                    lineId: getId(),
+                    type: "function",
+                    id: "show",
+                    args: [
+                        { operation: "variable", id: "var_n" },
+                        { type: "string", value: "は" },
+                        { operation: "variable", id: "var_i" },
+                        { type: "string", value: "で割り切れます。" },
+                    ],
+                },
+            ],
+        },
     },
-]
+];
 
 export default program;

@@ -9,9 +9,16 @@ import {
   BooleanSelectBlock,
   OperatorSelectBlock,
   DirectionSelectBlock,
+  ArrayBlock,
+  CommentBlock,
+  InputBlock,
 } from "@/components/editor/block";
 import { ReservedText } from "@/components/editor/text";
-import { updateBySelector } from "@/functions/programMutator";
+import {
+  addArgumentToFunctionLine,
+  removeLastArgumentFromFunctionLine,
+  updateBySelector,
+} from "@/functions/programMutator";
 import { ValueEditorTarget } from "@/components/editor/layout/ValueEditorSheet";
 
 type Props = {
@@ -96,6 +103,28 @@ const LineUI = ({ lineContents, program, setProgram, onSelectValue, readOnly }: 
                 {renderEditBtn(elem.valueSelector, elem.availableVariables)}
               </div>
             );
+          case "array":
+            return (
+              <div key={index} className="inline-flex items-center gap-1">
+                <ArrayBlock value={elem.value} setValue={createSetBySelector(elem.selector)} />
+                {renderEditBtn(elem.valueSelector, elem.availableVariables)}
+              </div>
+            );
+          case "comment":
+            return (
+              <CommentBlock
+                key={index}
+                value={elem.value}
+                setValue={createSetBySelector(elem.selector)}
+              />
+            );
+          case "input":
+            return (
+              <div key={index} className="inline-flex items-center gap-1">
+                <InputBlock />
+                {renderEditBtn(elem.valueSelector, elem.availableVariables)}
+              </div>
+            );
           case "variable-select":
             return (
               <div key={index} className="inline-flex items-center gap-1">
@@ -114,6 +143,17 @@ const LineUI = ({ lineContents, program, setProgram, onSelectValue, readOnly }: 
                   choices={elem.choices}
                   value={elem.value}
                   setValue={createSetBySelector(elem.selector)}
+                  onAddArg={
+                    !readOnly && elem.supportsMultiArgs && elem.argsSelector
+                      ? () => setProgram(addArgumentToFunctionLine(program, elem.argsSelector!))
+                      : undefined
+                  }
+                  onRemoveArg={
+                    !readOnly && elem.supportsMultiArgs && elem.argsSelector
+                      ? () => setProgram(removeLastArgumentFromFunctionLine(program, elem.argsSelector!))
+                      : undefined
+                  }
+                  canRemoveArg={Boolean(elem.argCount && elem.argCount > 1)}
                 >
                   {elem.children && (
                     <LineUI
@@ -156,9 +196,14 @@ const LineUI = ({ lineContents, program, setProgram, onSelectValue, readOnly }: 
               />
             );
           case "plain":
-            return <p key={index} className="font-bold text-gray-600 dark:text-gray-300">{elem.value}</p>;
+            return <p key={index}>{elem.value}</p>;
           case "reserved":
-            return <ReservedText key={index} text={elem.value} />;
+            return (
+              <div key={index} className="inline-flex items-center gap-1">
+                <ReservedText text={elem.value} />
+                {renderEditBtn(elem.valueSelector, elem.availableVariables, "operator")}
+              </div>
+            );
         }
       })}
     </>

@@ -3,7 +3,7 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: 'DNCL2 Lab',
-  description: '大学入学共通テスト「情報Ⅰ」の共通テスト用プログラム表記（DNCL2）をブロック操作で学べるプログラミング学習ツール',
+  description: '共通テスト「情報」受験生のためのプログラミング学習ツール',
 }
 
 export default function RootLayout({
@@ -12,8 +12,8 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="ja" suppressHydrationWarning>
-      <body className="bg-1 text-gray-900 dark:text-white min-h-screen">
+    <html lang="ja" className=''>
+      <body className="bg-1 dark:text-white">
         {children}
       </body>
     </html>

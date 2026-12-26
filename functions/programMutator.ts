@@ -1,6 +1,6 @@
 import generateRandomId from "@/functions/generateRandomId";
 import { LINE_ID_LENGTH } from "@/const";
-import { BranchLine, DNCL2Program, ProgramLine, Value } from "@/types/program";
+import { BranchLine, DNCL2Program, FunctionLine, ProgramLine, Value } from "@/types/program";
 
 export const createLineId = () => generateRandomId(LINE_ID_LENGTH);
 export const createVarId = () => "var_" + generateRandomId(10);
@@ -43,6 +43,37 @@ export const appendLineAt = (
     const targetLines: ProgramLine[] = linesSelector.length === 0 ? next : getBySelector(next, linesSelector);
     if (Array.isArray(targetLines)) {
         targetLines.push(newLine);
+    }
+    return next;
+};
+
+export const addArgumentToFunctionLine = (
+    program: DNCL2Program,
+    lineSelector: Array<string | number>
+): DNCL2Program => {
+    const next = cloneProgram(program);
+    const line = getBySelector(next, lineSelector) as FunctionLine | undefined;
+    if (!line || line.type !== "function") return next;
+    if (line.args) {
+        line.args.push({ type: "string", value: "" });
+    } else if (line.arg !== undefined) {
+        line.args = [line.arg, { type: "string", value: "" }];
+        delete line.arg;
+    } else {
+        line.args = [{ type: "string", value: "" }];
+    }
+    return next;
+};
+
+export const removeLastArgumentFromFunctionLine = (
+    program: DNCL2Program,
+    lineSelector: Array<string | number>
+): DNCL2Program => {
+    const next = cloneProgram(program);
+    const line = getBySelector(next, lineSelector) as FunctionLine | undefined;
+    if (!line || line.type !== "function") return next;
+    if (line.args && line.args.length > 1) {
+        line.args.pop();
     }
     return next;
 };
@@ -100,60 +131,6 @@ export const deleteLineById = (program: DNCL2Program, lineId: string): DNCL2Prog
     return deleteLineInArray(cloneProgram(program), lineId);
 };
 
-const getLinePrimaryId = (line: ProgramLine): string => {
-    return line.type === "branch" ? line.if.ifId : line.lineId;
-};
-
-const moveLineInArray = (
-    lines: ProgramLine[],
-    lineId: string,
-    direction: "up" | "down"
-): ProgramLine[] => {
-    const idx = lines.findIndex((l) => getLinePrimaryId(l) === lineId);
-    if (idx !== -1) {
-        const swapIdx = direction === "up" ? idx - 1 : idx + 1;
-        if (swapIdx >= 0 && swapIdx < lines.length) {
-            const copy = [...lines];
-            const tmp = copy[idx];
-            copy[idx] = copy[swapIdx];
-            copy[swapIdx] = tmp;
-            return copy;
-        }
-        return lines;
-    }
-
-    return lines.map((line) => {
-        if (line.type === "branch") {
-            return {
-                ...line,
-                if: { ...line.if, lines: moveLineInArray(line.if.lines, lineId, direction) },
-                elif: line.elif?.map((e) => ({
-                    ...e,
-                    lines: moveLineInArray(e.lines, lineId, direction),
-                })),
-                else: line.else
-                    ? { ...line.else, lines: moveLineInArray(line.else.lines, lineId, direction) }
-                    : undefined,
-            };
-        }
-        if (line.type === "while" || line.type === "for") {
-            return {
-                ...line,
-                lines: moveLineInArray(line.lines, lineId, direction),
-            };
-        }
-        return line;
-    });
-};
-
-export const moveLineById = (
-    program: DNCL2Program,
-    lineId: string,
-    direction: "up" | "down"
-): DNCL2Program => {
-    return moveLineInArray(cloneProgram(program), lineId, direction);
-};
-
 export const addElifToBranch = (
     program: DNCL2Program,
     branchSelector: Array<string | number>
@@ -187,18 +164,20 @@ export const addElseToBranch = (
 export const collectVariables = (program: DNCL2Program): Array<{ id: string; name: string }> => {
     const vars: Array<{ id: string; name: string }> = [];
     const seen = new Set<string>();
+    const addVar = (id: string, name: string) => {
+        if (!seen.has(id)) {
+            seen.add(id);
+            vars.push({ id, name });
+        }
+    };
     const visit = (lines: ProgramLine[]) => {
         for (const line of lines) {
             if (line.type === "assign-variable") {
-                if (!seen.has(line.target.id)) {
-                    seen.add(line.target.id);
-                    vars.push({ id: line.target.id, name: line.target.name });
-                }
+                addVar(line.target.id, line.target.name);
+            } else if (line.type === "multi-assign") {
+                line.assignments.forEach((a) => addVar(a.target.id, a.target.name));
             } else if (line.type === "for") {
-                if (!seen.has(line.variable.id)) {
-                    seen.add(line.variable.id);
-                    vars.push({ id: line.variable.id, name: line.variable.name });
-                }
+                addVar(line.variable.id, line.variable.name);
                 visit(line.lines);
             } else if (line.type === "while") {
                 visit(line.lines);
@@ -216,14 +195,20 @@ export const collectVariables = (program: DNCL2Program): Array<{ id: string; nam
 export type NewLineKind =
     | "assign-variable"
     | "reassign-variable"
-    | "show"
+    | "multi-assign"
+    | "assign-array"
+    | "assign-array-element"
+    | "fill-array"
+    | "input"
     | "branch"
     | "while"
     | "for"
-    | "break";
+    | "show"
+    | "comment";
 
 export const createNewLine = (kind: NewLineKind, existingVars: Array<{ id: string; name: string }>): ProgramLine => {
     const firstVarId = existingVars[0]?.id;
+    const arrayVar = existingVars.find((v) => /^[A-Z]/.test(v.name)) || existingVars[0];
 
     switch (kind) {
         case "assign-variable":
@@ -232,7 +217,7 @@ export const createNewLine = (kind: NewLineKind, existingVars: Array<{ id: strin
                 type: "assign-variable",
                 target: {
                     id: createVarId(),
-                    name: `変数${existingVars.length + 1}`,
+                    name: `x${existingVars.length + 1}`,
                 },
                 value: { type: "number", value: "0" },
             };
@@ -241,16 +226,10 @@ export const createNewLine = (kind: NewLineKind, existingVars: Array<{ id: strin
                 return {
                     lineId: createLineId(),
                     type: "assign-variable",
-                    target: {
-                        id: createVarId(),
-                        name: "変数1",
-                    },
+                    target: { id: createVarId(), name: "x" },
                     value: {
                         operation: "add",
-                        values: [
-                            { type: "number", value: "1" },
-                            { type: "number", value: "1" },
-                        ],
+                        values: [{ type: "number", value: "1" }, { type: "number", value: "1" }],
                     },
                 };
             }
@@ -260,20 +239,76 @@ export const createNewLine = (kind: NewLineKind, existingVars: Array<{ id: strin
                 target: { id: firstVarId },
                 value: {
                     operation: "add",
-                    values: [
-                        { operation: "variable", id: firstVarId },
-                        { type: "number", value: "1" },
-                    ],
+                    values: [{ operation: "variable", id: firstVarId }, { type: "number", value: "1" }],
                 },
+            };
+        case "multi-assign":
+            return {
+                lineId: createLineId(),
+                type: "multi-assign",
+                assignments: [
+                    { target: { id: createVarId(), name: "a" }, value: { type: "number", value: "0" } },
+                    { target: { id: createVarId(), name: "b" }, value: { type: "number", value: "0" } },
+                ],
+            };
+        case "assign-array":
+            return {
+                lineId: createLineId(),
+                type: "assign-variable",
+                target: {
+                    id: createVarId(),
+                    name: "Data",
+                },
+                value: { type: "array", value: "10, 20, 30" },
+            };
+        case "assign-array-element":
+            if (!arrayVar) {
+                return {
+                    lineId: createLineId(),
+                    type: "assign-variable",
+                    target: { id: createVarId(), name: "Data" },
+                    value: { type: "array", value: "10, 20, 30" },
+                };
+            }
+            return {
+                lineId: createLineId(),
+                type: "assign-array-element",
+                target: { id: arrayVar.id },
+                indices: [{ type: "number", value: "0" }],
+                value: { type: "number", value: "100" },
+            };
+        case "fill-array":
+            if (!arrayVar) {
+                return {
+                    lineId: createLineId(),
+                    type: "assign-variable",
+                    target: { id: createVarId(), name: "Tokuten" },
+                    value: { type: "array", value: "0, 0, 0, 0" },
+                };
+            }
+            return {
+                lineId: createLineId(),
+                type: "fill-array",
+                target: { id: arrayVar.id },
+                value: { type: "number", value: "0" },
+            };
+        case "input":
+            return {
+                lineId: createLineId(),
+                type: "assign-variable",
+                target: { id: createVarId(), name: "nyuryoku" },
+                value: { type: "input" },
             };
         case "show":
             return {
                 lineId: createLineId(),
                 type: "function",
                 id: "show",
-                arg: firstVarId
-                    ? { operation: "variable", id: firstVarId }
-                    : { type: "string", value: "こんにちは" },
+                args: [
+                    firstVarId
+                        ? { operation: "variable", id: firstVarId }
+                        : { type: "string", value: "こんにちは" },
+                ],
             };
         case "branch":
             return {
@@ -290,10 +325,7 @@ export const createNewLine = (kind: NewLineKind, existingVars: Array<{ id: strin
                         }
                         : {
                             operation: "equal",
-                            values: [
-                                { type: "number", value: "1" },
-                                { type: "number", value: "1" },
-                            ],
+                            values: [{ type: "number", value: "1" }, { type: "number", value: "1" }],
                         },
                     lines: [],
                 },
@@ -312,10 +344,7 @@ export const createNewLine = (kind: NewLineKind, existingVars: Array<{ id: strin
                     }
                     : {
                         operation: "smaller",
-                        values: [
-                            { type: "number", value: "0" },
-                            { type: "number", value: "5" },
-                        ],
+                        values: [{ type: "number", value: "0" }, { type: "number", value: "5" }],
                     },
                 lines: [],
             };
@@ -323,20 +352,18 @@ export const createNewLine = (kind: NewLineKind, existingVars: Array<{ id: strin
             return {
                 lineId: createLineId(),
                 type: "for",
-                variable: {
-                    id: createVarId(),
-                    name: "i",
-                },
-                start: { type: "number", value: "1" },
-                end: { type: "number", value: "5" },
+                variable: { id: createVarId(), name: "i" },
+                start: { type: "number", value: "0" },
+                end: { type: "number", value: "4" },
                 step: { type: "number", value: "1" },
                 direction: "up",
                 lines: [],
             };
-        case "break":
+        case "comment":
             return {
                 lineId: createLineId(),
-                type: "break",
+                type: "comment",
+                text: "コメントを入力",
             };
     }
 };

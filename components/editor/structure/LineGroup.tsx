@@ -9,7 +9,6 @@ type Props = {
   codeLines: CodeLine[];
   program: ProgramLine[];
   setProgram: (program: ProgramLine[]) => void;
-  lineNumberMap?: Map<string, number>;
   activeInsertSelector?: Array<string | number> | null;
   onSelectInsertTarget?: (selector: Array<string | number>) => void;
   onSelectValue?: (target: ValueEditorTarget) => void;
@@ -28,7 +27,6 @@ export const LineGroup = ({
   codeLines,
   program,
   setProgram,
-  lineNumberMap,
   activeInsertSelector,
   onSelectInsertTarget,
   onSelectValue,
@@ -44,7 +42,6 @@ export const LineGroup = ({
           <LineWrapper key={codeLine.lineId}>
             <Line
               codeLine={codeLine}
-              lineNumber={lineNumberMap?.get(codeLine.lineId)}
               program={program}
               setProgram={setProgram}
               onSelectValue={onSelectValue}
@@ -56,7 +53,6 @@ export const LineGroup = ({
                   codeLines={codeLine.nest.lines}
                   program={program}
                   setProgram={setProgram}
-                  lineNumberMap={lineNumberMap}
                   activeInsertSelector={activeInsertSelector}
                   onSelectInsertTarget={onSelectInsertTarget}
                   onSelectValue={onSelectValue}
@@ -66,31 +62,25 @@ export const LineGroup = ({
                   <button
                     type="button"
                     onClick={() => onSelectInsertTarget(codeLine.nest!.linesSelector)}
-                    className={`flex items-center gap-1.5 w-fit px-3 py-1 rounded-xl text-xs font-bold transition-all ${
-                      isNestTargetActive
-                        ? "bg-danger text-white shadow"
-                        : "bg-2 hover:bg-2-hover text-gray-500 dark:text-gray-300 border border-dashed border-gray-300 dark:border-gray-600"
+                    title={isNestTargetActive ? "追加をやめる" : "このブロック内にコードを追加"}
+                    aria-label={isNestTargetActive ? "追加をやめる" : "このブロック内にコードを追加"}
+                    className={`block p-1 w-fit rounded-full duration-300 ${
+                      isNestTargetActive ? "rotate-45 bg-danger text-white" : "bg-2"
                     }`}
                   >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 20 20"
-                      fill="currentColor"
-                      className={`w-4 h-4 transition-transform ${isNestTargetActive ? "rotate-45" : ""}`}
-                    >
-                      <path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z" />
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
+                      <path fillRule="evenodd" d="M12 3.75a.75.75 0 01.75.75v6.75h6.75a.75.75 0 010 1.5h-6.75v6.75a.75.75 0 01-1.5 0v-6.75H4.5a.75.75 0 010-1.5h6.75V4.5a.75.75 0 01.75-.75z" clipRule="evenodd" />
                     </svg>
-                    {isNestTargetActive ? "ここへの追加をやめる" : "この中にコードを追加"}
                   </button>
                 )}
               </Nested>
             )}
             {!readOnly && codeLine.branchMeta?.isLastInBranch && (
-              <div className="flex flex-wrap gap-2 pl-2">
+              <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => setProgram(addElifToBranch(program, codeLine.branchMeta!.branchSelector))}
-                  className="text-xs font-bold px-2.5 py-1 rounded-xl text-reserved bg-reserved/10 hover:bg-reserved/20 transition-colors"
+                  className="text-xs px-2 py-1 rounded-xl text-reserved bg-reserved/10"
                 >
                   ＋ そうでなくもし
                 </button>
@@ -98,7 +88,7 @@ export const LineGroup = ({
                   <button
                     type="button"
                     onClick={() => setProgram(addElseToBranch(program, codeLine.branchMeta!.branchSelector))}
-                    className="text-xs font-bold px-2.5 py-1 rounded-xl text-reserved bg-reserved/10 hover:bg-reserved/20 transition-colors"
+                    className="text-xs px-2 py-1 rounded-xl text-reserved bg-reserved/10"
                   >
                     ＋ そうでなければ
                   </button>

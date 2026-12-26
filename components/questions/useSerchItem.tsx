@@ -1,50 +1,35 @@
-"use client";
-
-import { ChangeEvent, useMemo, useState } from "react";
+"use client"
+import { ChangeEvent, useEffect, useState } from "react"
 import QuestionsData from "./ReturnQuestionsData";
 
-export type SearchResultItem = {
-  id: string;
+type Props = {
   title: string;
-  summary: string;
   href: string;
-};
-
+}
 const useSerchItem = () => {
   const [serchInput, setSerchInput] = useState("");
-
+  //予測されるtitle
+  const [expectedItems, setExpectedItems] = useState<Props[]>([]);
   const InputChange = (e: ChangeEvent<HTMLInputElement>) => {
     setSerchInput(e.target.value);
-  };
+  }
 
-  const expectedItems = useMemo<SearchResultItem[]>(() => {
-    const query = serchInput.trim().toLowerCase();
-    if (!query) return [];
-    const results: SearchResultItem[] = [];
-    QuestionsData.forEach((group) => {
-      group.questions.forEach((q) => {
-        if (
-          q.title.toLowerCase().includes(query) ||
-          q.summary.toLowerCase().includes(query) ||
-          group.theme.toLowerCase().includes(query)
-        ) {
-          results.push({
-            id: q.id,
-            title: q.title,
-            summary: q.summary,
-            href: q.href,
-          });
+  useEffect(() => {
+    const _expect: Props[] = [];
+    QuestionsData.forEach(e => {
+      e.questions.forEach((subE) => {
+        if (subE.title.includes(serchInput) && serchInput !== "") {
+          _expect.push({ title: subE.title, href: subE.href });
         }
       });
     });
-    return results;
+    setExpectedItems(_expect);
   }, [serchInput]);
-
   return {
     serchInput,
     InputChange,
     expectedItems,
-  };
-};
+  }
+}
 
 export default useSerchItem;

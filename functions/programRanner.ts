@@ -1,44 +1,114 @@
 import { DNCL2Program, Value, ArithmeticOperation, LogicalOperation, ProgramResult } from "@/types/program";
 
-export type RawValue = string | number | boolean;
+export type RawValue = string | number | boolean | RawValue[];
+
+export type RunnerOptions = {
+    inputs?: Array<string | number>;
+    onInput?: (promptText?: string) => string | null;
+    randomFn?: () => number;
+};
 
 const MAX_STEPS = 20000;
 
+export const formatRawValue = (val: RawValue): string => {
+    if (Array.isArray(val)) {
+        return `[${val.map((v) => (typeof v === "string" ? `"${v}"` : formatRawValue(v))).join(", ")}]`;
+    }
+    return String(val);
+};
+
+const parseArrayLiteral = (raw: string): RawValue[] => {
+    const trimmed = raw.trim();
+    if (trimmed === "") return [];
+    try {
+        const parsed = JSON.parse(`[${trimmed}]`);
+        if (Array.isArray(parsed)) {
+            return parsed;
+        }
+    } catch {
+        // fallback below
+    }
+    try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+            return parsed;
+        }
+    } catch {
+        // fall through to error
+    }
+    throw new Error(`配列「[${raw}]」の形式が正しくありません（例: 10, 20, 30）。`);
+};
+
+const cloneRawValue = (val: RawValue): RawValue => {
+    if (Array.isArray(val)) return val.map(cloneRawValue);
+    return val;
+};
+
+const fillArrayRecursive = (arr: RawValue[], fillVal: RawValue): RawValue[] => {
+    return arr.map((item) =>
+        Array.isArray(item) ? fillArrayRecursive(item, fillVal) : cloneRawValue(fillVal)
+    );
+};
+
 class ProgramRunner {
     variables: { [id: string]: { name: string, value: RawValue } };
-    functions: { [id: string]: { name: string, action: (...arg: any[]) => any } };
+    functions: { [id: string]: { name: string, action: (...args: any[]) => any } };
     result: ProgramResult;
     idList: string[];
     runningIndex: number = 0;
     steps: number = 0;
 
-    constructor() {
+    private inputQueue: Array<string | number>;
+    private onInput?: (promptText?: string) => string | null;
+    private randomFn: () => number;
+
+    constructor(options?: RunnerOptions) {
+        this.inputQueue = options?.inputs ? [...options.inputs] : [];
+        this.onInput = options?.onInput;
+        this.randomFn = options?.randomFn ?? Math.random;
+
         this.variables = {};
         this.functions = {
             show: {
                 name: "表示する",
-                action: (arg: any) => {
-                    const text = arg === undefined ? "" : String(arg);
+                action: (...args: RawValue[]) => {
+                    const text = args.map((a) => (a === undefined ? "" : formatRawValue(a))).join("");
                     this.result.push({ index: this.runningIndex, text, type: "log" });
                     return text;
                 }
             },
-            int: {
-                name: "切り捨て",
-                action: (arg: any) => {
-                    if (typeof arg !== "number" || isNaN(arg)) {
-                        throw new Error("「切り捨て」には数値を指定してください。");
+            len: {
+                name: "要素数",
+                action: (arg: RawValue) => {
+                    if (Array.isArray(arg) || typeof arg === "string") {
+                        return arg.length;
                     }
-                    return Math.floor(arg);
+                    throw new Error("「要素数」には配列または文字列を指定してください。");
                 }
+            },
+            int: {
+                name: "整数",
+                action: (arg: RawValue) => {
+                    if (typeof arg === "number" && !isNaN(arg)) {
+                        return Math.floor(arg);
+                    }
+                    if (typeof arg === "string" && arg.trim() !== "" && !isNaN(Number(arg))) {
+                        return Math.floor(Number(arg));
+                    }
+                    throw new Error("「整数」には数値または数値文字列を指定してください。");
+                }
+            },
+            random: {
+                name: "乱数",
+                action: () => this.randomFn()
             },
             str: {
                 name: "文字",
-                action: (arg: any) => String(arg)
+                action: (arg: RawValue) => formatRawValue(arg)
             },
             num: {
                 name: "数値",
-                action: (arg: any) => {
+                action: (arg: RawValue) => {
                     const parsed = Number(arg);
                     if (isNaN(parsed)) {
                         throw new Error(`「${arg}」は数値に変換できません。`);
@@ -48,7 +118,7 @@ class ProgramRunner {
             },
             sqrt: {
                 name: "平方根",
-                action: (arg: any) => {
+                action: (arg: RawValue) => {
                     if (typeof arg !== "number" || isNaN(arg)) {
                         throw new Error("「平方根」には数値を指定してください。");
                     }
@@ -60,7 +130,7 @@ class ProgramRunner {
             },
             abs: {
                 name: "絶対値",
-                action: (arg: any) => {
+                action: (arg: RawValue) => {
                     if (typeof arg !== "number" || isNaN(arg)) {
                         throw new Error("「絶対値」には数値を指定してください。");
                     }
@@ -69,16 +139,12 @@ class ProgramRunner {
             },
             round: {
                 name: "四捨五入",
-                action: (arg: any) => {
+                action: (arg: RawValue) => {
                     if (typeof arg !== "number" || isNaN(arg)) {
                         throw new Error("「四捨五入」には数値を指定してください。");
                     }
                     return Math.round(arg);
                 }
-            },
-            len: {
-                name: "長さ",
-                action: (arg: any) => String(arg).length
             },
         };
         this.result = [];
@@ -90,6 +156,40 @@ class ProgramRunner {
         if (this.steps > MAX_STEPS) {
             throw new Error("無限ループの可能性があります（実行回数が上限を超えました）。");
         }
+    }
+
+    private readExternalInput(promptText?: string): RawValue {
+        if (this.inputQueue.length > 0) {
+            const val = this.inputQueue.shift()!;
+            if (typeof val === "number") return val;
+            const trimmed = val.trim();
+            if (trimmed !== "" && !isNaN(Number(trimmed))) {
+                return Number(trimmed);
+            }
+            return val;
+        }
+        if (this.onInput) {
+            const input = this.onInput(promptText);
+            if (input === null) {
+                throw new Error("外部からの入力がキャンセルされました。");
+            }
+            const trimmed = input.trim();
+            if (trimmed !== "" && !isNaN(Number(trimmed))) {
+                return Number(trimmed);
+            }
+            return input;
+        }
+        throw new Error("外部からの入力値が指定されていません。");
+    }
+
+    private resolveIndices(indices: Value[]): number[] {
+        return indices.map((idxExpr) => {
+            const raw = this.getRawValue(idxExpr);
+            if (typeof raw !== "number" || !Number.isInteger(raw)) {
+                throw new Error("配列の添字には整数を指定してください。");
+            }
+            return raw;
+        });
     }
 
     run(program: DNCL2Program, isNested: boolean = false): "break" | undefined {
@@ -112,16 +212,64 @@ class ProgramRunner {
                     }
                     this.variables[line.target.id].value = this.getRawValue(line.value);
                     break;
+                case "multi-assign":
+                    this.runningIndex = this.idList.indexOf(line.lineId);
+                    for (const item of line.assignments) {
+                        this.variables[item.target.id] = {
+                            name: item.target.name,
+                            value: this.getRawValue(item.value),
+                        };
+                    }
+                    break;
+                case "assign-array-element": {
+                    this.runningIndex = this.idList.indexOf(line.lineId);
+                    const targetVar = this.variables[line.target.id];
+                    if (!targetVar || !Array.isArray(targetVar.value)) {
+                        throw new Error("指定された変数は配列ではありません。");
+                    }
+                    const idxs = this.resolveIndices(line.indices);
+                    const newValue = this.getRawValue(line.value);
+                    let container: RawValue[] = targetVar.value;
+                    for (let d = 0; d < idxs.length - 1; d++) {
+                        const i = idxs[d];
+                        if (i < 0 || i >= container.length || !Array.isArray(container[i])) {
+                            throw new Error(`配列の添字 ${i} は範囲外です。`);
+                        }
+                        container = container[i] as RawValue[];
+                    }
+                    const lastIdx = idxs[idxs.length - 1];
+                    if (lastIdx < 0 || lastIdx >= container.length) {
+                        throw new Error(`配列の添字 ${lastIdx} は範囲外です（0〜${container.length - 1}）。`);
+                    }
+                    container[lastIdx] = newValue;
+                    break;
+                }
+                case "fill-array": {
+                    this.runningIndex = this.idList.indexOf(line.lineId);
+                    const targetVar = this.variables[line.target.id];
+                    if (!targetVar || !Array.isArray(targetVar.value)) {
+                        throw new Error("指定された変数は配列ではありません。");
+                    }
+                    const fillVal = this.getRawValue(line.value);
+                    targetVar.value = fillArrayRecursive(targetVar.value, fillVal);
+                    break;
+                }
                 case "function":
                     this.runningIndex = this.idList.indexOf(line.lineId);
                     if (!this.functions[line.id]) {
                         throw new Error("この関数は存在しません。");
                     }
-                    if (line.arg !== undefined) {
+                    if (line.args !== undefined) {
+                        const evaluated = line.args.map((a) => this.getRawValue(a));
+                        this.functions[line.id].action(...evaluated);
+                    } else if (line.arg !== undefined) {
                         this.functions[line.id].action(this.getRawValue(line.arg));
                     } else {
                         this.functions[line.id].action();
                     }
+                    break;
+                case "comment":
+                    // 共通テスト表記: # 以降のコメントは処理の対象とならない
                     break;
                 case "branch": {
                     let isFinished = false;
@@ -213,6 +361,10 @@ class ProgramRunner {
                 }
                 case "boolean":
                     return value.value === "true";
+                case "array":
+                    return parseArrayLiteral(value.value);
+                case "input":
+                    return this.readExternalInput(value.prompt);
             }
         }
 
@@ -221,11 +373,37 @@ class ProgramRunner {
                 throw new Error("この変数は存在しません。");
             }
             return this.variables[value.id].value;
+        } else if (value.operation === "array-access") {
+            const targetVar = this.variables[value.id];
+            if (!targetVar || !Array.isArray(targetVar.value)) {
+                throw new Error("指定された変数は配列ではありません。");
+            }
+            const idxs = this.resolveIndices(value.indices);
+            let current: RawValue = targetVar.value;
+            for (const i of idxs) {
+                if (!Array.isArray(current) || i < 0 || i >= current.length) {
+                    throw new Error(`配列の添字 ${i} は範囲外です。`);
+                }
+                current = current[i];
+            }
+            return current;
+        } else if (value.operation === "not") {
+            const val = this.getRawValue(value.value);
+            if (typeof val !== "boolean") {
+                throw new Error("「not」は条件式（真偽値）に対して使用してください。");
+            }
+            return !val;
         } else if (value.operation === "function") {
             if (!this.functions[value.id]) {
                 throw new Error("この関数は存在しません。");
             }
-            return this.functions[value.id].action(this.getRawValue(value.arg));
+            if (value.args !== undefined) {
+                return this.functions[value.id].action(...value.args.map((a) => this.getRawValue(a)));
+            }
+            if (value.arg !== undefined) {
+                return this.functions[value.id].action(this.getRawValue(value.arg));
+            }
+            return this.functions[value.id].action();
         }
 
         const value1 = this.getRawValue(value.values[0]);
@@ -249,11 +427,16 @@ class ProgramRunner {
                     throw new Error("0で割ることはできません。");
                 }
                 return Math.floor((value1 as number) / (value2 as number));
-            case "modulo":
+            case "modulo": {
                 if (value2 === 0) {
                     throw new Error("0で割った余りは計算できません。");
                 }
-                return (value1 as number) % (value2 as number);
+                const a = value1 as number;
+                const b = value2 as number;
+                return a - Math.floor(a / b) * b;
+            }
+            case "power":
+                return Math.pow(value1 as number, value2 as number);
             case "and":
                 return Boolean(value1 && value2);
             case "or":
@@ -281,6 +464,10 @@ class ProgramRunner {
                 case "function":
                 case "assign-variable":
                 case "reassign-variable":
+                case "multi-assign":
+                case "assign-array-element":
+                case "fill-array":
+                case "comment":
                 case "break":
                     IdList.push(line.lineId);
                     break;
@@ -322,6 +509,7 @@ const checkType = (value1: RawValue, value2: RawValue, operation: ArithmeticOper
         case "divide":
         case "int-divide":
         case "modulo":
+        case "power":
             if (typeof value1 !== "number" || typeof value2 !== "number") {
                 throw new Error("この計算は数値以外で行うことはできません。");
             }

@@ -30,6 +30,14 @@ const applyOverrides = (
         line.value = { ...override };
         applied.add(line.target.name);
       }
+    } else if (line.type === "multi-assign") {
+      for (const item of line.assignments) {
+        const override = overrides[item.target.name];
+        if (override && !applied.has(item.target.name)) {
+          item.value = { ...override };
+          applied.add(item.target.name);
+        }
+      }
     }
   }
   return copy;
@@ -38,7 +46,7 @@ const applyOverrides = (
 export const gradeQuestion = (program: DNCL2Program, question: QuestionItem): GradeResult => {
   const cases: CaseGradeResult[] = question.testCases.map((tc) => {
     const testProgram = applyOverrides(program, tc.variableOverrides);
-    const runner = new ProgramRunner();
+    const runner = new ProgramRunner({ inputs: tc.inputs });
     try {
       runner.run(testProgram);
       const actual = runner.result.filter((r) => r.type === "log").map((r) => r.text);

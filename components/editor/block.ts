@@ -6,6 +6,9 @@ import FunctionSelectBlock from "./block/FunctionSelectBlock";
 import BooleanSelectBlock from "./block/BooleanSelectBlock";
 import OperatorSelectBlock from "./block/OperatorSelectBlock";
 import DirectionSelectBlock from "./block/DirectionSelectBlock";
+import ArrayBlock from "./block/ArrayBlock";
+import CommentBlock from "./block/CommentBlock";
+import InputBlock from "./block/InputBlock";
 
 export {
     VariableBlock,
@@ -16,4 +19,7 @@ export {
     BooleanSelectBlock,
     OperatorSelectBlock,
     DirectionSelectBlock,
+    ArrayBlock,
+    CommentBlock,
+    InputBlock,
 }

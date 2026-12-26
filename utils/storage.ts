@@ -10,32 +10,181 @@ export type SavedProgram = {
     updatedAt: number;
 };
 
-const PROGRAMS_KEY = "dncl2_lab_programs_v1";
-const SOLVED_KEY = "dncl2_lab_solved_questions_v1";
-const THEME_KEY = "dncl2_lab_theme_v1";
+const PROGRAMS_KEY = "dncl2_lab_programs_v2";
+const SOLVED_KEY = "dncl2_lab_solved_questions_v2";
 
 const buildDefaultPrograms = (): SavedProgram[] => {
     const now = Date.now();
-    const sumProgram: DNCL2Program = [
-        { lineId: createLineId(), type: "assign-variable", target: { id: "v_sum", name: "合計" }, value: { type: "number", value: "0" } },
+
+    // 大学入試センター「共通テスト用プログラム表記の例示」p.19 の二分探索アルゴリズム
+    const binarySearchProgram: DNCL2Program = [
+        { lineId: createLineId(), type: "assign-variable", target: { id: "bs_data", name: "Data" }, value: { type: "array", value: "3, 18, 29, 33, 48, 52, 62, 77, 89, 97" } },
+        { lineId: createLineId(), type: "assign-variable", target: { id: "bs_kazu", name: "kazu" }, value: { operation: "function", id: "len", arg: { operation: "variable", id: "bs_data" } } },
+        { lineId: createLineId(), type: "function", id: "show", args: [{ type: "string", value: "0～99の数字を入力してください" }] },
+        { lineId: createLineId(), type: "assign-variable", target: { id: "bs_atai", name: "atai" }, value: { type: "input", prompt: "0～99の数字を入力してください（例: 52）" } },
+        {
+            lineId: createLineId(),
+            type: "multi-assign",
+            assignments: [
+                { target: { id: "bs_hidari", name: "hidari" }, value: { type: "number", value: "0" } },
+                {
+                    target: { id: "bs_migi", name: "migi" },
+                    value: {
+                        operation: "subtract",
+                        values: [{ operation: "variable", id: "bs_kazu" }, { type: "number", value: "1" }],
+                    },
+                },
+            ],
+        },
+        { lineId: createLineId(), type: "assign-variable", target: { id: "bs_owari", name: "owari" }, value: { type: "number", value: "0" } },
+        {
+            lineId: createLineId(),
+            type: "while",
+            condition: {
+                operation: "and",
+                values: [
+                    {
+                        operation: "smaller-equal",
+                        values: [{ operation: "variable", id: "bs_hidari" }, { operation: "variable", id: "bs_migi" }],
+                    },
+                    {
+                        operation: "equal",
+                        values: [{ operation: "variable", id: "bs_owari" }, { type: "number", value: "0" }],
+                    },
+                ],
+            },
+            lines: [
+                {
+                    lineId: createLineId(),
+                    type: "assign-variable",
+                    target: { id: "bs_aida", name: "aida" },
+                    value: {
+                        operation: "int-divide",
+                        values: [
+                            {
+                                operation: "add",
+                                values: [{ operation: "variable", id: "bs_hidari" }, { operation: "variable", id: "bs_migi" }],
+                            },
+                            { type: "number", value: "2" },
+                        ],
+                    },
+                },
+                {
+                    type: "branch",
+                    if: {
+                        ifId: createLineId(),
+                        condition: {
+                            operation: "equal",
+                            values: [
+                                { operation: "array-access", id: "bs_data", indices: [{ operation: "variable", id: "bs_aida" }] },
+                                { operation: "variable", id: "bs_atai" },
+                            ],
+                        },
+                        lines: [
+                            {
+                                lineId: createLineId(),
+                                type: "function",
+                                id: "show",
+                                args: [
+                                    { operation: "variable", id: "bs_atai" },
+                                    { type: "string", value: "は" },
+                                    { operation: "variable", id: "bs_aida" },
+                                    { type: "string", value: "番目にありました" },
+                                ],
+                            },
+                            { lineId: createLineId(), type: "reassign-variable", target: { id: "bs_owari" }, value: { type: "number", value: "1" } },
+                        ],
+                    },
+                    elif: [
+                        {
+                            elifId: createLineId(),
+                            condition: {
+                                operation: "smaller",
+                                values: [
+                                    { operation: "array-access", id: "bs_data", indices: [{ operation: "variable", id: "bs_aida" }] },
+                                    { operation: "variable", id: "bs_atai" },
+                                ],
+                            },
+                            lines: [
+                                {
+                                    lineId: createLineId(),
+                                    type: "reassign-variable",
+                                    target: { id: "bs_hidari" },
+                                    value: {
+                                        operation: "add",
+                                        values: [{ operation: "variable", id: "bs_aida" }, { type: "number", value: "1" }],
+                                    },
+                                },
+                            ],
+                        },
+                    ],
+                    else: {
+                        elseId: createLineId(),
+                        lines: [
+                            {
+                                lineId: createLineId(),
+                                type: "reassign-variable",
+                                target: { id: "bs_migi" },
+                                value: {
+                                    operation: "subtract",
+                                    values: [{ operation: "variable", id: "bs_aida" }, { type: "number", value: "1" }],
+                                },
+                            },
+                        ],
+                    },
+                },
+            ],
+        },
+        {
+            type: "branch",
+            if: {
+                ifId: createLineId(),
+                condition: {
+                    operation: "equal",
+                    values: [{ operation: "variable", id: "bs_owari" }, { type: "number", value: "0" }],
+                },
+                lines: [
+                    {
+                        lineId: createLineId(),
+                        type: "function",
+                        id: "show",
+                        args: [
+                            { operation: "variable", id: "bs_atai" },
+                            { type: "string", value: "は見つかりませんでした" },
+                        ],
+                    },
+                ],
+            },
+        },
+    ];
+
+    const arraySumProgram: DNCL2Program = [
+        { lineId: createLineId(), type: "assign-variable", target: { id: "as_data", name: "Data" }, value: { type: "array", value: "10, 20, 30, 40, 50, 60" } },
+        { lineId: createLineId(), type: "assign-variable", target: { id: "as_goukei", name: "goukei" }, value: { type: "number", value: "0" } },
         {
             lineId: createLineId(),
             type: "for",
-            variable: { id: "v_i", name: "i" },
-            start: { type: "number", value: "1" },
-            end: { type: "number", value: "10" },
+            variable: { id: "as_i", name: "i" },
+            start: { type: "number", value: "0" },
+            end: {
+                operation: "subtract",
+                values: [
+                    { operation: "function", id: "len", arg: { operation: "variable", id: "as_data" } },
+                    { type: "number", value: "1" },
+                ],
+            },
             step: { type: "number", value: "1" },
             direction: "up",
             lines: [
                 {
                     lineId: createLineId(),
                     type: "reassign-variable",
-                    target: { id: "v_sum" },
+                    target: { id: "as_goukei" },
                     value: {
                         operation: "add",
                         values: [
-                            { operation: "variable", id: "v_sum" },
-                            { operation: "variable", id: "v_i" },
+                            { operation: "variable", id: "as_goukei" },
+                            { operation: "array-access", id: "as_data", indices: [{ operation: "variable", id: "as_i" }] },
                         ],
                     },
                 },
@@ -45,75 +194,74 @@ const buildDefaultPrograms = (): SavedProgram[] => {
             lineId: createLineId(),
             type: "function",
             id: "show",
-            arg: {
-                operation: "add",
-                values: [
-                    { type: "string", value: "1から10の合計は " },
-                    { operation: "function", id: "str", arg: { operation: "variable", id: "v_sum" } },
-                ],
-            },
+            args: [
+                { type: "string", value: "合計は" },
+                { operation: "variable", id: "as_goukei" },
+                { type: "string", value: "です" },
+            ],
         },
     ];
 
-    const gradeProgram: DNCL2Program = [
-        { lineId: createLineId(), type: "assign-variable", target: { id: "v_score", name: "点数" }, value: { type: "number", value: "85" } },
+    const diceProgram: DNCL2Program = [
+        { lineId: createLineId(), type: "comment", text: "サイコロを振って1〜6の目を出す" },
         {
-            type: "branch",
-            if: {
-                ifId: createLineId(),
-                condition: {
-                    operation: "bigger-equal",
-                    values: [
-                        { operation: "variable", id: "v_score" },
-                        { type: "number", value: "80" },
-                    ],
-                },
-                lines: [
-                    { lineId: createLineId(), type: "function", id: "show", arg: { type: "string", value: "評価: A（優秀）" } },
-                ],
-            },
-            elif: [
-                {
-                    elifId: createLineId(),
-                    condition: {
-                        operation: "bigger-equal",
-                        values: [
-                            { operation: "variable", id: "v_score" },
-                            { type: "number", value: "60" },
-                        ],
+            lineId: createLineId(),
+            type: "assign-variable",
+            target: { id: "dc_me", name: "saikoro" },
+            value: {
+                operation: "add",
+                values: [
+                    {
+                        operation: "function",
+                        id: "int",
+                        arg: {
+                            operation: "multiply",
+                            values: [
+                                { operation: "function", id: "random" },
+                                { type: "number", value: "6" },
+                            ],
+                        },
                     },
-                    lines: [
-                        { lineId: createLineId(), type: "function", id: "show", arg: { type: "string", value: "評価: B（合格）" } },
-                    ],
-                },
-            ],
-            else: {
-                elseId: createLineId(),
-                lines: [
-                    { lineId: createLineId(), type: "function", id: "show", arg: { type: "string", value: "評価: C（再挑戦）" } },
+                    { type: "number", value: "1" },
                 ],
             },
+        },
+        {
+            lineId: createLineId(),
+            type: "function",
+            id: "show",
+            args: [
+                { type: "string", value: "出た目は" },
+                { operation: "variable", id: "dc_me" },
+                { type: "string", value: "です" },
+            ],
         },
     ];
 
     return [
         {
-            id: "sample-prime",
-            title: "素数判定サンプル",
-            program: cloneProgram(defaultPrimeProgram),
+            id: "sample-binary-search",
+            title: "二分探索（公式例）",
+            program: binarySearchProgram,
             updatedAt: now,
         },
         {
-            id: "sample-sum",
-            title: "1から10までの合計",
-            program: sumProgram,
+            id: "sample-prime",
+            title: "素数の判定",
+            program: cloneProgram(defaultPrimeProgram),
             updatedAt: now - 1000,
         },
         {
-            id: "sample-grade",
-            title: "点数の評価判定",
-            program: gradeProgram,
+            id: "sample-array-sum",
+            title: "配列の合計",
+            program: arraySumProgram,
             updatedAt: now - 2000,
+        },
+        {
+            id: "sample-dice",
+            title: "サイコロ（乱数）",
+            program: diceProgram,
+            updatedAt: now - 3000,
         },
     ];
 };
@@ -160,14 +308,6 @@ export const saveProgram = (entry: Omit<SavedProgram, "updatedAt">): SavedProgra
     return updated;
 };
 
-export const deleteSavedProgram = (id: string): SavedProgram[] => {
-    const programs = getSavedPrograms().filter((p) => p.id !== id);
-    if (isBrowser()) {
-        window.localStorage.setItem(PROGRAMS_KEY, JSON.stringify(programs));
-    }
-    return programs;
-};
-
 export const createProgramId = () => "prog_" + generateRandomId(10);
 
 export const createStarterProgram = (): DNCL2Program => [
@@ -175,7 +315,7 @@ export const createStarterProgram = (): DNCL2Program => [
         lineId: createLineId(),
         type: "function",
         id: "show",
-        arg: { type: "string", value: "こんにちは、DNCL2!" },
+        args: [{ type: "string", value: "こんにちは" }],
     },
 ];
 
@@ -199,15 +339,4 @@ export const markQuestionSolved = (questionId: string): string[] => {
         window.localStorage.setItem(SOLVED_KEY, JSON.stringify(list));
     }
     return list;
-};
-
-export const getSavedTheme = (): "light" | "dark" => {
-    if (!isBrowser()) return "light";
-    const saved = window.localStorage.getItem(THEME_KEY);
-    return saved === "dark" ? "dark" : "light";
-};
-
-export const saveTheme = (theme: "light" | "dark") => {
-    if (!isBrowser()) return;
-    window.localStorage.setItem(THEME_KEY, theme);
 };
